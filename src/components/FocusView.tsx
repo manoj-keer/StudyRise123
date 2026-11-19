@@ -7,8 +7,12 @@ import { cn } from "../utils/cn";
 
 type Mode = "focus" | "short" | "long";
 
-const DURATIONS: Record<Mode, number> = {
-  focus: 25 * 60,
+const DEFAULT_FOCUS_MINUTES = 25;
+const MIN_FOCUS_MINUTES = 1;
+const MAX_FOCUS_MINUTES = 180;
+const FOCUS_DURATION_KEY = "studyrise-focus-duration-minutes";
+
+const DURATIONS: Record<Exclude<Mode, "focus">, number> = {
   short: 5 * 60,
   long: 15 * 60,
 };
@@ -18,6 +22,18 @@ const MODE_META: Record<Mode, { label: string; icon: typeof Timer; color: string
   short: { label: "Short break", icon: Coffee, color: "#0ea5e9", glow: "rgba(14,165,233,0.18)" },
   long: { label: "Long break", icon: Coffee, color: "#8b5cf6", glow: "rgba(139,92,246,0.18)" },
 };
+
+function loadFocusMinutes() {
+  try {
+    const stored = Number(localStorage.getItem(FOCUS_DURATION_KEY));
+    if (Number.isInteger(stored) && stored >= MIN_FOCUS_MINUTES && stored <= MAX_FOCUS_MINUTES) {
+      return stored;
+    }
+  } catch {
+    /* storage may be unavailable */
+  }
+  return DEFAULT_FOCUS_MINUTES;
+}
 
 function chime() {
   try {
@@ -48,8 +64,9 @@ export function FocusView({
   sessions: FocusSession[];
   logSession: (minutes: number) => void;
 }) {
+  const [focusMinutes, setFocusMinutes] = useState(loadFocusMinutes);
   const [mode, setMode] = useState<Mode>("focus");
-  const [secondsLeft, setSecondsLeft] = useState(DURATIONS.focus);
+  const [secondsLeft, setSecondsLeft] = useState(focusMinutes * 60);
   const [running, setRunning] = useState(false);
   const [completedFocus, setCompletedFocus] = useState(0);
   const intervalRef = useRef<number | null>(null);
@@ -59,12 +76,29 @@ export function FocusView({
   const todays = sessions.filter((s) => s.date === today);
   const minutesToday = todays.reduce((a, s) => a + s.minutes, 0);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(FOCUS_DURATION_KEY, String(focusMinutes));
+    } catch {
+      /* storage may be unavailable */
+    }
+  }, [focusMinutes]);
+
   const switchMode = useCallback((next: Mode) => {
     handledRef.current = false;
     setMode(next);
-    setSecondsLeft(DURATIONS[next]);
+    setSecondsLeft(next === "focus" ? focusMinutes * 60 : DURATIONS[next]);
     setRunning(false);
-  }, []);
+  }, [focusMinutes]);
+
+  const updateFocusMinutes = (value: number) => {
+    if (!Number.isInteger(value) || value < MIN_FOCUS_MINUTES || value > MAX_FOCUS_MINUTES) return;
+    setFocusMinutes(value);
+    if (mode === "focus") {
+      handledRef.current = false;
+      setSecondsLeft(value * 60);
+    }
+  };
 
   // tick
   useEffect(() => {
@@ -84,7 +118,7 @@ export function FocusView({
     setRunning(false);
     chime();
     if (mode === "focus") {
-      logSession(DURATIONS.focus / 60);
+      logSession(focusMinutes);
       const count = completedFocus + 1;
       setCompletedFocus(count);
     }
@@ -96,12 +130,12 @@ export function FocusView({
           : "short"
         : "focus";
     window.setTimeout(() => switchMode(next), 400);
-  }, [secondsLeft, mode, completedFocus, logSession, switchMode]);
+  }, [secondsLeft, mode, completedFocus, focusMinutes, logSession, switchMode]);
 
   const reset = () => {
     handledRef.current = false;
     setRunning(false);
-    setSecondsLeft(DURATIONS[mode]);
+    setSecondsLeft(mode === "focus" ? focusMinutes * 60 : DURATIONS[mode]);
   };
 
   const skip = () => {
@@ -111,7 +145,8 @@ export function FocusView({
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
   const ss = String(secondsLeft % 60).padStart(2, "0");
-  const progress = 1 - secondsLeft / DURATIONS[mode];
+  const currentDuration = mode === "focus" ? focusMinutes * 60 : DURATIONS[mode];
+  const progress = 1 - secondsLeft / currentDuration;
   const meta = MODE_META[mode];
   const ModeIcon = meta.icon;
 
@@ -120,7 +155,7 @@ export function FocusView({
       <header className="animate-fade-up text-center">
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Focus timer</h1>
         <p className="mx-auto mt-1.5 max-w-md text-sm text-zinc-400">
-          25 minutes of single-tasking, then a real break. Your sessions feed the dashboard automatically.
+          Choose your focus session length. Sessions are logged automatically.
         </p>
       </header>
 
@@ -151,8 +186,27 @@ export function FocusView({
           })}
         </div>
 
+        {/* Custom focus duration */}
+        <div className="relative mx-auto mt-6 flex w-fit items-center gap-3 rounded-xl bg-white/[0.04] px-4 py-2.5 ring-1 ring-white/[0.08]">
+          <label htmlFor="focus-duration" className="text-sm font-medium text-zinc-300">Focus duration</label>
+          <input
+            id="focus-duration"
+            type="number"
+            min={MIN_FOCUS_MINUTES}
+            max={MAX_FOCUS_MINUTES}
+            step={1}
+            value={focusMinutes}
+            disabled={running}
+            onChange={(event) => updateFocusMinutes(Number(event.target.value))}
+            aria-label="Focus duration in minutes"
+            className="w-16 rounded-lg border border-white/10 bg-black/30 px-2 py-1 text-center text-sm font-semibold text-white outline-none focus:border-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+          />
+          <span className="text-sm text-zinc-500">min</span>
+        </div>
+        <p className="relative mt-2 text-center text-xs text-zinc-500">Set 1–180 minutes · 25 minutes by default</p>
+
         {/* Ring */}
-        <div className="relative mt-10 flex justify-center">
+        <div className="relative mt-8 flex justify-center">
           <Ring size={288} stroke={14} progress={progress} color={meta.color}>
             <div className="flex flex-col items-center">
               <ModeIcon className="mb-2 h-6 w-6" style={{ color: meta.color }} />
