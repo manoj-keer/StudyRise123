@@ -28,14 +28,14 @@ const FIRST = [
   "Aarav", "Olivia", "Liam", "Sofia", "Noah", "Mia", "Lucas", "Amara", "Ethan", "Ines",
   "Mateo", "Yuki", "Oliver", "Aisha", "Elijah", "Freya", "Hiro", "Zara", "Daniel", "Mei",
   "Leo", "Priya", "Kai", "Nora", "Arjun", "Elena", "Kenji", "Layla", "Owen", "Camila",
-  "Ravi", "Tova", "Nia", "Jonas", "Diego", "Wren", "Ivan", "Hana", "Theo", "Lena",
+  "Ravi", "Tova", "Nia", "Jonas", "Diego", "Wren", "Ivan", "Hana", "Theo", "Nitin",
 ];
 
 const LAST = [
   "Sharma", "Garcia", "Smith", "Tanaka", "Müller", "Khan", "Rossi", "Silva", "Chen", "Okafor",
   "Nguyen", "Petrov", "Kim", "Schmidt", "Haddad", "Costa", "Yamamoto", "Diallo", "Walker", "Novak",
   "Larsen", "Moreau", "Gupta", "Ivanov", "Carter", "Berg", "Romano", "Fischer", "Adeyemi", "Sato",
-  "Bauer", "Moreno", "Park", "Wagner", "Ali", "Bakker", "Sinha", "Costa", "Reyes", "Lindqvist",
+  "Bauer", "Moreno", "Park", "Wagner", "Ali", "Bakker", "Sinha", "Costa", "Reyes", "Menariya",
 ];
 
 const COMPETITOR_COUNT = 1500;
